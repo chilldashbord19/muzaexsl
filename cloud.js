@@ -159,6 +159,21 @@ window.AtelierCloud = (() => {
   function gate(message='') {
     root.innerHTML='<div class="panel cloud-gate"><div class="eyebrow">ДОСТУП К БРЕНДУ</div><h1 class="page-title">Вход в пространство</h1><p class="page-subtitle">Войдите с рабочей почтой, которой владелец открыл доступ.</p><form id="cloudLogin" class="cloud-form"><div class="field"><label>Рабочая почта</label><input name="email" type="email" required autocomplete="email"></div><div class="field"><label>Пароль</label><input name="password" type="password" required autocomplete="current-password"></div><p id="cloudMessage">'+h(message)+'</p><div class="page-actions"><button class="button button-primary" type="submit">Войти</button><button class="button" type="button" data-cloud-signup>Создать аккаунт</button></div></form>'+(pendingUser?'<button class="button" data-cloud-export>Скачать копию изменений</button>':'<button class="text-button" data-cloud-setup-open>Изменить подключение</button>')+'</div>';
   }
+  function passwordGate() {
+    root.innerHTML='<div class="panel cloud-gate"><div class="eyebrow">ПРИГЛАШЕНИЕ</div><h1 class="page-title">Создайте пароль</h1><p class="page-subtitle">Завершите настройку рабочего аккаунта.</p><form id="cloudPassword" class="cloud-form"><div class="field"><label>Новый пароль</label><input name="password" type="password" minlength="8" autocomplete="new-password" required></div><p id="cloudMessage"></p><button class="button button-primary" type="submit">Сохранить пароль</button></form></div>';
+  }
+  async function acceptInvite() {
+    const params=new URLSearchParams(location.hash.slice(1));
+    if(params.get('type')!=='invite' || !params.get('access_token')) return false;
+    history.replaceState(null,'',location.pathname+location.search);
+    const access_token=params.get('access_token'), refresh_token=params.get('refresh_token');
+    const response=await fetch(config.url+'/auth/v1/user',{headers:{apikey:config.publishableKey,Authorization:'Bearer '+access_token}});
+    if(!response.ok) throw new Error('Приглашение недействительно или истекло');
+    const user=await response.json();
+    setSession({access_token,refresh_token,expires_at:Number(params.get('expires_at')) || undefined,expires_in:Number(params.get('expires_in')) || 3600,user});
+    write('atelier-password-pending',user.id);
+    passwordGate(); return true;
+  }
   async function authenticate(form, signup) {
     if (!form.reportValidity()) return;
     const data=Object.fromEntries(new FormData(form));
@@ -221,9 +236,17 @@ window.AtelierCloud = (() => {
       if(el.matches('[data-cloud-invite]')) {
         const f=document.getElementById('cloudInvite');if(!f.reportValidity())return;
         const email=new FormData(f).get('email').trim().toLowerCase();
-        await request('/rest/v1/atelier_access',{method:'POST',json:{email,role:'member'}});
+        const result=await request('/functions/v1/create-invite',{method:'POST',json:{email}});
         if(!state.team.some(p=>p.email?.toLowerCase()===email)){state.team.push({id:uid(),name:email.split('@')[0],email,role:'Участник'});schedule();render();}
-        await manage();toast('Доступ добавлен',true);return;
+        openModal('Ссылка-приглашение','Передайте ссылку участнику лично. Она даёт доступ к пространству.',
+          '<div class="field"><label>Одноразовая ссылка</label><input id="inviteLink" readonly value="'+h(result.link)+'"></div>',
+          '<div class="modal-footer-right"><button class="button" data-close-modal>Закрыть</button><button class="button button-primary" data-copy-invite>Скопировать</button></div>');return;
+      }
+      if(el.matches('[data-copy-invite]')) {
+        const input=document.getElementById('inviteLink'); input.select();
+        try { await navigator.clipboard.writeText(input.value); toast('Ссылка скопирована',true); }
+        catch { document.execCommand('copy'); toast('Ссылка скопирована',true); }
+        return;
       }
       if(el.matches('[data-cloud-remove]')) {
         if(!confirm('Отозвать доступ для '+el.dataset.cloudRemove+'?'))return;
@@ -236,11 +259,23 @@ window.AtelierCloud = (() => {
       }
     } catch(err) { toast(err.message); }
   });
-  document.addEventListener('submit',e=>{if(e.target.id==='cloudLogin'){e.preventDefault();authenticate(e.target,false);}});
+  document.addEventListener('submit',async e=>{
+    if(e.target.id==='cloudLogin'){e.preventDefault();authenticate(e.target,false);}
+    if(e.target.id==='cloudPassword'){
+      e.preventDefault(); if(!e.target.reportValidity())return;
+      const msg=document.getElementById('cloudMessage');
+      try {
+        await request('/auth/v1/user',{method:'PUT',json:{password:new FormData(e.target).get('password')}});
+        localStorage.removeItem('atelier-password-pending'); await connectSession();
+      } catch(err){msg.textContent=err.message;}
+    }
+  });
   window.addEventListener('beforeunload',e=>{if(pendingUser || (ready&&(dirty||busy))){e.preventDefault();e.returnValue='';}});
   async function start() {
     initConfig(); status();
     if (!configured()) return false;
+    try { if(await acceptInvite()) return true; } catch(e) { gate(e.message); return true; }
+    if(session?.user?.id && read('atelier-password-pending')===session.user.id) { passwordGate(); return true; }
     if (!session) { gate(); return true; }
     try { await connectSession(); } catch(e) { session=null;localStorage.removeItem(sessionKey);gate(e.message); }
     return true;
