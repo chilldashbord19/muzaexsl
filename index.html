@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#241d27" />
+  <meta name="description" content="Единое рабочее пространство команды и бренда." />
+  <title>Atelier — пространство бренда</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" id="sidebar">
+      <div class="brand-lockup">
+        <div class="brand-mark" id="brandMark">A<span>.</span></div>
+        <div class="brand-copy"><strong id="sideBrandName">ATELIER</strong><small>ПРОСТРАНСТВО БРЕНДА</small></div>
+        <button class="icon-button sidebar-collapse" aria-label="Свернуть меню" title="Свернуть меню" id="collapseSidebar"><svg viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></svg></button>
+      </div>
+      <div class="workspace-switch"><span class="switch-dot"></span><span id="workspaceLabel">Основной бренд</span><svg viewBox="0 0 24 24"><path d="m7 10 5 5 5-5"/></svg></div>
+      <div class="side-label">РАБОЧЕЕ ПРОСТРАНСТВО</div>
+      <nav class="main-nav" aria-label="Основная навигация">
+        <button class="nav-item active" data-view="home"><span class="nav-icon"><svg viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/></svg></span><span>Обзор</span></button>
+        <button class="nav-item" data-view="tasks"><span class="nav-icon"><svg viewBox="0 0 24 24"><path d="M8 6h12M8 12h12M8 18h12"/><path d="m3.5 6 .8.8L5.8 5M3.5 12l.8.8 1.5-1.6M3.5 18l.8.8 1.5-1.6"/></svg></span><span>Задачи</span><span class="nav-count" id="taskCountNav">0</span></button>
+        <button class="nav-item" data-view="assets"><span class="nav-icon"><svg viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><circle cx="9" cy="10" r="1.5"/><path d="m5 17 4-4 3 3 2-2 5 4"/></svg></span><span>Материалы</span></button>
+        <button class="nav-item" data-view="team"><span class="nav-icon"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><path d="M3.5 19c.5-3 2.3-4.5 5.5-4.5s5 1.5 5.5 4.5M16 5.5a3 3 0 0 1 0 5.8M17 14.5c2.2.3 3.4 1.8 3.7 4.5"/></svg></span><span>Команда</span></button>
+      </nav>
+      <div class="side-label side-label-spaced">НАСТРОЙКИ</div>
+      <nav class="main-nav">
+        <button class="nav-item" data-view="brand"><span class="nav-icon"><svg viewBox="0 0 24 24"><path d="M12 3.5 14 5l2.5-.2 1.1 2.2 2.2 1.1-.2 2.5 1.4 2-1.4 2 .2 2.5-2.2 1.1-1.1 2.2-2.5-.2-2 1.4-2-1.4-2.5.2-1.1-2.2-2.2-1.1.2-2.5-1.4-2 1.4-2-.2-2.5 2.2-1.1 1.1-2.2 2.5.2z"/><circle cx="12" cy="12" r="3"/></svg></span><span>Бренд-центр</span></button>
+      </nav>
+      <div class="sidebar-spacer"></div>
+      <div class="sidebar-tip"><div class="tip-spark">✳</div><strong>Всё важное — рядом</strong><p>Задачи, материалы и команда в одном месте.</p><button class="tip-link" data-view="brand">Настроить пространство <span>↗</span></button></div>
+      <button class="profile-button" id="profileButton"><span class="avatar avatar-owner">А</span><span class="profile-copy"><strong id="profileName">Анна</strong><small>Владелец пространства</small></span><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg></button>
+    </aside>
+
+    <main class="main-area">
+      <header class="topbar"><div class="breadcrumbs"><span id="crumbBrand">Atelier</span><span class="crumb-separator">/</span><strong id="crumbView">Обзор</strong></div><div class="topbar-actions"><button class="connection-button" id="connectionButton">Подключить облако</button><div class="saved-indicator"><span></span>Сохранено</div><button class="icon-button notification-button" id="activityButton" aria-label="Активность"><svg viewBox="0 0 24 24"><path d="M18 9a6 6 0 0 0-12 0c0 7-2.5 7-2.5 9h17C20.5 16 18 16 18 9ZM10 21h4"/></svg><i></i></button><span class="topbar-divider"></span><button class="user-chip" id="userChip"><span class="avatar avatar-owner" id="topAvatar">А</span><span id="topName">Анна</span><svg viewBox="0 0 24 24"><path d="m8 10 4 4 4-4"/></svg></button></div></header>
+      <div class="content-wrap" id="viewRoot"></div>
+    </main>
+  </div>
+  <div class="toast-region" id="toastRegion" aria-live="polite"></div>
+  <div class="modal-layer" id="modalLayer" aria-hidden="true"></div>
+  <input type="file" id="fileInput" hidden multiple />
+  <input type="file" id="logoInput" hidden accept="image/*" />
+  <script src="cloud-config.js"></script>
+  <script src="cloud.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

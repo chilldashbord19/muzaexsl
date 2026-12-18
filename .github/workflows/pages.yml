@@ -1,0 +1,37 @@
+name: Publish Atelier
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: atelier-pages
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/configure-pages@v5
+      - name: Prepare application
+        env:
+          SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ vars.SUPABASE_PUBLISHABLE_KEY }}
+        run: |
+          mkdir _site
+          cp index.html styles.css app.js cloud.js _site/
+          node -e 'const fs=require("fs"); const url=process.env.SUPABASE_URL; const key=process.env.SUPABASE_PUBLISHABLE_KEY; if(!url || !key || !key.startsWith("sb_publishable_")) throw Error("Set public Supabase repository variables"); fs.writeFileSync("_site/cloud-config.js","window.ATELIER_CLOUD_CONFIG = "+JSON.stringify({url,publishableKey:key})+";");'
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: _site
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy
+        id: deployment
+        uses: actions/deploy-pages@v4
