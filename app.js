@@ -70,7 +70,7 @@ function applyBrand() {
   document.documentElement.style.setProperty('--accent-soft', `${accent}22`);
   const name = state.brand.name || 'Muzaexsl';
   document.title = `${name} — пространство бренда`;
-  document.getElementById('sideBrandName').textContent = name.toUpperCase();
+  document.getElementById('sideBrandName').textContent = name;
   document.getElementById('workspaceLabel').textContent = 'Основной бренд';
   document.getElementById('crumbBrand').textContent = name;
   document.getElementById('brandMark').innerHTML = `${h(initials(name).slice(0,1))}<span>.</span>`;
@@ -84,6 +84,7 @@ function render() {
   document.getElementById('profileName').textContent = state.profile.name || 'Владелец';
   document.getElementById('topName').textContent = state.profile.name || 'Владелец';
   document.getElementById('topAvatar').textContent = initials(state.profile.name);
+  document.querySelector('#profileButton .avatar').textContent = initials(state.profile.name);
   document.querySelectorAll('.nav-item[data-view]').forEach(btn => btn.classList.toggle('active', btn.dataset.view === currentView));
   root.innerHTML = ({ home: renderWorkspaceHome, tasks: renderTasks, assets: renderLibrary, team: renderTeam, chat: renderChat, brand: renderBrand })[currentView]();
   if(currentView==='chat') startChat(); else stopChat();
@@ -113,7 +114,7 @@ function icon(name) {
 }
 function avatar(person, extra = '') { return `<span class="avatar ${h(memberColor(person.id))} ${extra}" title="${h(person.name)}">${h(initials(person.name))}</span>`; }
 function statusPill(status) { const s = statusOf(status); return `<span class="status-pill ${s.id}">${h(s.label)}</span>`; }
-function emptyState(title, text, buttonText, action) { return `<div class="empty-state"><div><div class="empty-icon">${icon('task')}</div><strong>${h(title)}</strong><p>${h(text)}</p>${buttonText ? `<button class="button button-primary button-small" data-action="${action}">${icon('plus')}${h(buttonText)}</button>` : ''}</div></div>`; }
+function emptyState(title, text, buttonText, action) { const symbol=action==='upload'?'asset':action==='add-member'?'team':'task'; return `<div class="empty-state"><div><div class="empty-icon">${icon(symbol)}</div><strong>${h(title)}</strong><p>${h(text)}</p>${buttonText ? `<button class="button button-primary button-small" data-action="${action}">${icon('plus')}${h(buttonText)}</button>` : ''}</div></div>`; }
 function renderWorkspaceHome() {
   const active=state.tasks.filter(t=>t.status!=='done').sort((a,b)=>(a.due||'9999').localeCompare(b.due||'9999')).slice(0,5);
   const recent=state.assets.slice().sort((a,b)=>(b.createdAt||'').localeCompare(a.createdAt||'')).slice(0,4);
@@ -161,7 +162,7 @@ function renderLibrary() {
       ${sections().length?`<button data-action="manage-sections">Настроить</button>`:''}</div></div>
     <div class="toolbar"><label class="search-box">${icon('search')}<input id="assetSearch" placeholder="Найти материал" value="${h(assetSearch)}"></label>
       <div class="asset-tabs">${[['all','Все'],['image','Фото'],['file','Файлы'],['link','Ссылки']].map(([id,label])=>`<button class="asset-tab ${assetFilter===id?'active':''}" data-asset-filter="${id}">${label}</button>`).join('')}</div>
-      <span class="muted-count">${list.length}</span></div>
+      <span class="muted-count">${list.length} ${ruCount(list.length,'материал','материала','материалов')}</span></div>
     <div class="dropzone" id="dropzone"><span class="drop-icon">${icon('upload')}</span><div class="drop-copy"><strong>Перетащите файлы сюда</strong><span>Фотографии и документы с устройства</span></div><button class="button" data-action="upload">Выбрать файлы</button></div>
     ${list.length?`<div class="asset-grid">${list.map(a=>`<div class="library-item">${assetCard(a)}${sections().length?`<label class="asset-section-select">Раздел<select data-move-asset="${h(a.id)}">${sectionOptions(a.section)}</select></label>`:''}</div>`).join('')}</div>`:
       emptyState('Материалов пока нет','Добавьте файл, фотографию или рабочую ссылку.','Загрузить материал','upload')}`;
