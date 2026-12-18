@@ -165,29 +165,6 @@ window.AtelierCloud = (() => {
   function passwordGate() {
     root.innerHTML='<div class="auth-screen auth-confirm"><section class="auth-form-side"><div class="auth-form-wrap"><div class="auth-brand"><span class="auth-logo">M<span>.</span></span><strong>Muzaexsl</strong></div><h1>Создайте пароль</h1><p class="auth-description">Завершите настройку рабочего аккаунта.</p><form id="cloudPassword" class="cloud-form"><div class="field"><label>Новый пароль</label><input name="password" type="password" minlength="8" autocomplete="new-password" required></div><p id="cloudMessage"></p><button class="button button-primary auth-submit" type="submit">Сохранить пароль</button></form></div></section></div>';
   }
-  function prepareEmailConfirmation() {
-    const params=new URLSearchParams(location.search), token=params.get('token_hash');
-    if(!token || params.get('type')!=='email')return false;
-    history.replaceState(null,'',location.pathname);
-    root.innerHTML=`<div class="auth-screen auth-confirm"><section class="auth-form-side"><div class="auth-form-wrap">
-      <div class="auth-brand"><span class="auth-logo">M<span>.</span></span><strong>Muzaexsl</strong></div>
-      <h1>Подтверждение почты</h1><p class="auth-description">Подтвердите адрес, чтобы войти в пространство.</p>
-      <button class="button button-primary auth-submit" id="confirmEmail">Подтвердить адрес</button><p id="confirmMessage" role="status"></p>
-    </div></section></div>`;
-    document.getElementById('confirmEmail').addEventListener('click',async e=>{
-      const button=e.currentTarget;button.disabled=true;
-      try {
-        const result=await request('/auth/v1/verify',{method:'POST',json:{token_hash:token,type:'email'}},false);
-        if(!result.access_token)throw new Error('Не удалось подтвердить адрес');
-        setSession(result);await connectSession();
-      } catch(err) {
-        session=null;localStorage.removeItem(sessionKey);
-        document.getElementById('confirmMessage').textContent=err.message+' . Вернитесь ко входу или запросите новое письмо.';
-        button.disabled=false;
-      }
-    });
-    return true;
-  }
   async function acceptInvite() {
     const params=new URLSearchParams(location.hash.slice(1));
     const type=params.get('type');
@@ -310,7 +287,12 @@ window.AtelierCloud = (() => {
   async function start() {
     initConfig(); status();
     if (!configured()) return false;
-    if(prepareEmailConfirmation()) return true;
+    const authError=new URLSearchParams(location.hash.slice(1));
+    if(authError.has('error')) {
+      history.replaceState(null,'',location.pathname);
+      gate('Ссылка подтверждения недействительна или истекла. Войдите или запросите новое письмо.');
+      return true;
+    }
     try { if(await acceptInvite()) return true; } catch(e) { gate(e.message); return true; }
     if(session?.user?.id && read('atelier-password-pending')===session.user.id) { passwordGate(); return true; }
     if (!session) { gate(); return true; }

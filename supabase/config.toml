@@ -3,7 +3,3 @@ project_id = "muzaexsl"
 [auth]
 site_url = "https://chilldashbord19.github.io/muzaexsl/"
 additional_redirect_urls = ["https://chilldashbord19.github.io/muzaexsl/"]
-
-[auth.email.template.confirmation]
-subject = "Подтвердите почту — Muzaexsl"
-content_path = "./templates/confirmation.html"
