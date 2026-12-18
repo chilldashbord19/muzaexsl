@@ -10,7 +10,7 @@ const STATUSES = [
 ];
 const AVATAR_COLORS = ['avatar-owner', 'avatar-mint', 'avatar-blue', 'avatar-gold', 'avatar-lilac'];
 const initialState = () => ({
-  brand: { name: 'Atelier', tagline: 'пространство бренда', accent: '#c9858e', secondary: '#c7a86f', description: '' },
+  brand: { name: 'Muzaexsl', tagline: 'пространство бренда', accent: '#438875', secondary: '#e5a564', description: '' },
   profile: { name: 'Анна' },
   tasks: [], assets: [], team: [], activity: [{ id: uid(), text: 'Рабочее пространство создано', when: new Date().toISOString(), icon: '✳' }],
 });
@@ -21,6 +21,7 @@ let taskFilter = 'all';
 let assetFilter = 'all';
 let taskSearch = '';
 let assetSearch = '';
+let assetSection = '';
 let saveTimer;
 const root = document.getElementById('viewRoot');
 const modalLayer = document.getElementById('modalLayer');
@@ -67,14 +68,14 @@ function applyBrand() {
   const accent = /^#[0-9a-f]{6}$/i.test(state.brand.accent) ? state.brand.accent : '#c9858e';
   document.documentElement.style.setProperty('--accent', accent);
   document.documentElement.style.setProperty('--accent-soft', `${accent}22`);
-  const name = state.brand.name || 'Atelier';
+  const name = state.brand.name || 'Muzaexsl';
   document.title = `${name} — пространство бренда`;
   document.getElementById('sideBrandName').textContent = name.toUpperCase();
   document.getElementById('workspaceLabel').textContent = 'Основной бренд';
   document.getElementById('crumbBrand').textContent = name;
   document.getElementById('brandMark').innerHTML = `${h(initials(name).slice(0,1))}<span>.</span>`;
 }
-const viewLabels = { home:'Обзор', tasks:'Задачи', assets:'Материалы', team:'Команда', brand:'Бренд-центр' };
+const viewLabels = { home:'Обзор', tasks:'Задачи', assets:'Материалы', team:'Команда', chat:'Чат', brand:'Бренд-центр' };
 function render() {
   if (window.AtelierCloud?.configured() && !window.AtelierCloud.isReady()) { window.AtelierCloud.gate(); return; }
   applyBrand();
@@ -84,7 +85,8 @@ function render() {
   document.getElementById('topName').textContent = state.profile.name || 'Владелец';
   document.getElementById('topAvatar').textContent = initials(state.profile.name);
   document.querySelectorAll('.nav-item[data-view]').forEach(btn => btn.classList.toggle('active', btn.dataset.view === currentView));
-  root.innerHTML = ({ home: renderHome, tasks: renderTasks, assets: renderAssets, team: renderTeam, brand: renderBrand })[currentView]();
+  root.innerHTML = ({ home: renderWorkspaceHome, tasks: renderTasks, assets: renderLibrary, team: renderTeam, chat: renderChat, brand: renderBrand })[currentView]();
+  if(currentView==='chat') startChat(); else stopChat();
   root.querySelectorAll('a.task-link').forEach(link => {
     const url=safeWebUrl(link.getAttribute('href'));
     if(url) link.href=url; else link.remove();
@@ -112,19 +114,21 @@ function icon(name) {
 function avatar(person, extra = '') { return `<span class="avatar ${h(memberColor(person.id))} ${extra}" title="${h(person.name)}">${h(initials(person.name))}</span>`; }
 function statusPill(status) { const s = statusOf(status); return `<span class="status-pill ${s.id}">${h(s.label)}</span>`; }
 function emptyState(title, text, buttonText, action) { return `<div class="empty-state"><div><div class="empty-icon">${icon('task')}</div><strong>${h(title)}</strong><p>${h(text)}</p>${buttonText ? `<button class="button button-primary button-small" data-action="${action}">${icon('plus')}${h(buttonText)}</button>` : ''}</div></div>`; }
-function renderHome() {
-  const active = state.tasks.filter(t => t.status !== 'done'); const done = state.tasks.filter(t => t.status === 'done');
-  const recent = state.tasks.slice().sort((a,b) => (a.due || '9999').localeCompare(b.due || '9999')).slice(0, 4);
-  const people = state.team.slice(0, 4);
-  const acts = state.activity.slice(0, 5);
-  return `${pageHead('РАБОЧЕЕ ПРОСТРАНСТВО', `Здравствуйте, ${h(state.profile.name || 'команда')}`, 'Здесь собраны задачи, материалы и люди вашего бренда.', `<button class="button button-primary" data-action="add-task">${icon('plus')}Новая задача</button>`)}
-    <section class="dashboard-hero"><div class="hero-copy"><div class="eyebrow">${h(state.brand.tagline || 'ВАШ БРЕНД. ВАША КОМАНДА.')}</div><h2>Работа бренда<br>в одном ритме.</h2><p>Планируйте запуски, собирайте материалы и держите команду в курсе.</p><button class="button button-primary button-small" data-view="tasks">Открыть задачи ${icon('arrow')}</button></div><div class="hero-art"><div class="orb orb-a"></div><div class="orb orb-b"></div><div class="orb orb-c"></div><div class="hero-dot"></div></div><div class="hero-note"><span>СЕГОДНЯ</span><strong>${new Intl.DateTimeFormat('ru-RU',{weekday:'long',day:'numeric',month:'long'}).format(new Date())}</strong></div></section>
-    ${!window.AtelierCloud?.configured() && !state.tasks.length && !state.team.length && !state.assets.length ? '<div class="demo-banner"><span>Хотите увидеть заполненное пространство?</span><button class="button button-small" data-action="load-demo">Добавить примеры</button></div>' : ''}
-    <section class="stats-row"><div class="stat-card"><span class="stat-icon">${icon('task')}</span><div class="stat-copy"><span>Активные задачи</span><strong>${active.length}</strong></div><span class="stat-trend">${done.length} завершено</span></div><div class="stat-card"><span class="stat-icon tone-green">${icon('asset')}</span><div class="stat-copy"><span>Материалы бренда</span><strong>${state.assets.length}</strong></div><span class="stat-trend">в библиотеке</span></div><div class="stat-card"><span class="stat-icon tone-gold">${icon('team')}</span><div class="stat-copy"><span>Участники</span><strong>${state.team.length}</strong></div><span class="stat-trend">в команде</span></div><div class="stat-card"><span class="stat-icon tone-blue">${icon('calendar')}</span><div class="stat-copy"><span>На согласовании</span><strong>${state.tasks.filter(t => t.status === 'review').length}</strong></div><span class="stat-trend">ждут ответа</span></div></section>
-    <section class="dashboard-grid"><div class="panel"><div class="panel-head"><div><h2 class="panel-title">Ближайшие задачи</h2><div class="panel-kicker">Текущий план команды</div></div><button class="text-button" data-view="tasks">Все задачи ${icon('arrow')}</button></div><div class="panel-body">${recent.length ? `<div class="task-list">${recent.map(t => `<div class="task-row"><input class="task-check" type="checkbox" data-complete="${h(t.id)}" ${t.status === 'done' ? 'checked' : ''} aria-label="Отметить выполненной"><div><div class="task-row-title" data-open-task="${h(t.id)}">${h(t.title)}</div><div class="task-row-meta">${h(dateLabel(t.due))} · ${h(memberName(t.assignee))}</div></div><div class="task-row-end">${statusPill(t.status)}</div></div>`).join('')}</div>` : emptyState('План пока пуст', 'Добавьте первую задачу, чтобы начать собирать работу команды.', 'Добавить задачу', 'add-task')}</div></div>
-    <div class="dashboard-side"><div class="panel"><div class="panel-head"><div><h2 class="panel-title">Команда</h2><div class="panel-kicker">Люди вашего бренда</div></div><button class="text-button" data-view="team">Открыть ${icon('arrow')}</button></div><div class="panel-body">${people.length ? people.map(p => `<div class="member-mini">${avatar(p)}<div class="member-mini-copy"><strong>${h(p.name)}</strong><small>${h(p.role || 'Участник')}</small></div><span class="presence-dot"></span></div>`).join('') : emptyState('Команда ждёт вас', 'Добавьте участников и распределяйте задачи.', 'Добавить участника', 'add-member')}</div></div>
-    <div class="panel"><div class="panel-head"><div><h2 class="panel-title">Бренд-центр</h2><div class="panel-kicker">Единый стиль и материалы</div></div><button class="text-button" data-view="brand">Настроить ${icon('arrow')}</button></div><div class="panel-body"><div class="brand-swatches"><i class="swatch" style="background:var(--accent)"></i><i class="swatch" style="background:${h(state.brand.secondary)}"></i><i class="swatch" style="background:#302833"></i><i class="swatch" style="background:#f3eeee"></i></div><div class="brand-mini-foot"><span>${h(state.brand.name)} · фирменная палитра</span><span>${state.assets.filter(a => a.type === 'image').length} фото</span></div></div></div>
-    <div class="panel"><div class="panel-head"><div><h2 class="panel-title">Недавняя активность</h2><div class="panel-kicker">Обновления пространства</div></div></div><div class="panel-body"><div class="activity-list">${acts.length ? acts.map(a => `<div class="activity-item"><span class="activity-symbol">${h(a.icon || '•')}</span><div class="activity-text">${h(a.text)}<span class="activity-time">${h(timeAgo(a.when))}</span></div></div>`).join('') : '<span class="panel-kicker">Пока без обновлений</span>'}</div></div></div></div></section>`;
+function renderWorkspaceHome() {
+  const active=state.tasks.filter(t=>t.status!=='done').sort((a,b)=>(a.due||'9999').localeCompare(b.due||'9999')).slice(0,5);
+  const recent=state.assets.slice().sort((a,b)=>(b.createdAt||'').localeCompare(a.createdAt||'')).slice(0,4);
+  const date=new Intl.DateTimeFormat('ru-RU',{weekday:'long',day:'numeric',month:'long'}).format(new Date());
+  return `<div class="workspace-heading"><div><div class="eyebrow">ПРОСТРАНСТВО БРЕНДА</div><h1 class="page-title">Рабочий стол</h1></div><div class="workspace-date">${icon('calendar')}${h(date)}</div></div>
+    <section class="workspace-hero"><div class="workspace-hero-copy"><span class="hero-label"><i></i> ${h(state.brand.name || 'Muzaexsl')}</span><h2>Всё для работы<br>с брендом</h2><p>Задачи, материалы и обсуждения команды в одном пространстве.</p><button class="button button-primary" data-action="add-task">${icon('plus')}Новая задача</button></div>
+    <div class="workspace-art" aria-hidden="true"><svg viewBox="0 0 430 280" preserveAspectRatio="xMidYMid meet"><defs><linearGradient id="ribbonA" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#d1ead4"/><stop offset=".48" stop-color="#65a993"/><stop offset="1" stop-color="#286c61"/></linearGradient><linearGradient id="ribbonB" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#267869"/><stop offset=".55" stop-color="#80bd9e"/><stop offset="1" stop-color="#dcebd0"/></linearGradient><linearGradient id="ribbonC" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#f9d59d"/><stop offset="1" stop-color="#e79758"/></linearGradient></defs><g fill="none" stroke="#81aa91" opacity=".28">${Array.from({length:15},(_,i)=>`<ellipse cx="235" cy="143" rx="${100+i*9}" ry="${46+i*5}" transform="rotate(-22 235 143)"/>`).join('')}</g><path d="M86 181C109 108 166 48 238 42c65-6 114 28 126 78-32-37-74-43-112-23-46 25-66 84-117 108-22 10-40 1-49-24Z" fill="url(#ribbonA)"/><path d="M135 205c49-22 69-78 117-108 33-20 76-19 112 23-12-11-32-14-50-6-44 20-64 75-113 103-37 21-69 11-87-8 7 2 14 0 21-4Z" fill="url(#ribbonB)"/><path d="M201 217c49-28 69-83 113-103 18-8 38-5 50 6-2 23-19 46-45 60-33 18-65 41-104 52-31 9-65 2-86-18 25 15 50 15 72 3Z" fill="url(#ribbonC)"/></svg></div></section>
+    <section class="quick-section"><div class="section-caption"><h2>Быстрые действия</h2></div><div class="quick-grid">
+      <button class="quick-card" data-action="add-task"><span class="quick-icon mint">${icon('task')}</span><span><strong>Создать задачу</strong><small>План и ответственные</small></span>${icon('arrow')}</button>
+      <button class="quick-card" data-action="upload"><span class="quick-icon peach">${icon('upload')}</span><span><strong>Загрузить файл</strong><small>Фото и документы</small></span>${icon('arrow')}</button>
+      <button class="quick-card" data-action="add-link"><span class="quick-icon lilac">${icon('link')}</span><span><strong>Добавить ссылку</strong><small>Рабочие ресурсы</small></span>${icon('arrow')}</button></div></section>
+    <section class="workspace-grid"><div class="workspace-panel"><div class="section-caption"><div><h2>Ближайшие задачи</h2><p>Активный план команды</p></div><button class="text-button" data-view="tasks">Все задачи ${icon('arrow')}</button></div>
+      ${active.length?`<div class="workspace-list">${active.map(t=>`<div class="workspace-row"><input class="task-check" type="checkbox" data-complete="${h(t.id)}" aria-label="Завершить задачу"><button class="row-title" data-open-task="${h(t.id)}"><strong>${h(t.title)}</strong><small>${h(dateLabel(t.due))} · ${h(memberName(t.assignee))}</small></button>${statusPill(t.status)}</div>`).join('')}</div>`:`<div class="workspace-empty"><span class="quick-icon mint">${icon('task')}</span><strong>Пока нет задач</strong><p>Создайте первую задачу и назначьте ответственного.</p><button class="text-button" data-action="add-task">Создать задачу ${icon('arrow')}</button></div>`}</div>
+      <div class="workspace-panel"><div class="section-caption"><div><h2>Материалы</h2><p>Последние добавления</p></div><button class="text-button" data-view="assets">Библиотека ${icon('arrow')}</button></div>
+      ${recent.length?`<div class="workspace-list">${recent.map(a=>`<div class="workspace-row material-row"><span class="quick-icon peach">${icon(a.type==='link'?'link':a.type==='image'?'asset':'file')}</span><div class="row-title"><strong>${h(a.title)}</strong><small>${h(dateLabel(a.createdAt?.slice(0,10)))}</small></div></div>`).join('')}</div>`:`<div class="workspace-empty"><span class="quick-icon peach">${icon('asset')}</span><strong>Библиотека пуста</strong><p>Соберите здесь фотографии, файлы и ссылки.</p><button class="text-button" data-action="upload">Добавить материал ${icon('arrow')}</button></div>`}</div></section>`;
 }
 function renderTasks() {
   const filtered = state.tasks.filter(t => (!taskSearch || `${t.title} ${t.description} ${memberName(t.assignee)}`.toLowerCase().includes(taskSearch.toLowerCase())) && (taskFilter === 'all' || t.status === taskFilter));
@@ -140,12 +144,27 @@ function taskCard(t) {
   const p = state.team.find(m => m.id === t.assignee);
   return `<article class="task-card" draggable="true" data-task-card="${h(t.id)}"><div class="task-card-top"><span class="priority ${priorityClass}">${h(t.priority || 'Средний')} приоритет</span><button class="card-menu" data-open-task="${h(t.id)}" aria-label="Открыть задачу">${icon('more')}</button></div><h3 data-open-task="${h(t.id)}">${h(t.title)}</h3>${t.description?`<p>${h(t.description)}</p>`:''}${t.link?`<p><a class="task-link" href="${h(t.link)}" target="_blank" rel="noopener">Открыть материал ↗</a></p>`:''}<div class="task-card-bottom"><span class="due-date ${overdue?'overdue':''}">${icon('calendar')}${h(dateLabel(t.due))}</span><span class="card-assignee">${p?avatar(p):''}${h(p?.name || 'Назначить')}</span></div></article>`;
 }
-function renderAssets() {
-  const list = state.assets.filter(a => (assetFilter === 'all' || a.type === assetFilter) && (!assetSearch || `${a.title} ${a.note || ''}`.toLowerCase().includes(assetSearch.toLowerCase())));
-  return `${pageHead('БИБЛИОТЕКА БРЕНДА', 'Материалы', 'Файлы, фотографии и рабочие ссылки собраны в одном месте.', `<button class="button" data-action="add-link">${icon('link')}Добавить ссылку</button><button class="button button-primary" data-action="upload">${icon('upload')}Загрузить файл</button>`)}
-    <div class="toolbar"><label class="search-box">${icon('search')}<input id="assetSearch" placeholder="Найти материал" value="${h(assetSearch)}"></label><div class="asset-tabs"><button class="asset-tab ${assetFilter==='all'?'active':''}" data-asset-filter="all">Все</button><button class="asset-tab ${assetFilter==='image'?'active':''}" data-asset-filter="image">Фото</button><button class="asset-tab ${assetFilter==='file'?'active':''}" data-asset-filter="file">Файлы</button><button class="asset-tab ${assetFilter==='link'?'active':''}" data-asset-filter="link">Ссылки</button></div><span class="muted-count">${list.length} материалов</span></div>
-    <div class="dropzone" id="dropzone"><span class="drop-icon">${icon('upload')}</span><div class="drop-copy"><strong>Добавьте материалы бренда</strong><span>Перетащите сюда файлы или выберите их с устройства</span></div><button class="button button-small" data-action="upload">Выбрать файлы</button></div>
-    ${list.length ? `<div class="asset-grid">${list.map(assetCard).join('')}</div>` : emptyState('Библиотека пока пуста', 'Загрузите фотографии и документы или сохраните рабочую ссылку.', 'Загрузить материал', 'upload')}`;
+function sections() { return Array.isArray(state.brand.sections) ? state.brand.sections : []; }
+function sectionOptions(selected='') {
+  return `<option value="">Без раздела</option>${sections().map(s=>`<option value="${h(s.id)}" ${s.id===selected?'selected':''}>${h(s.name)}</option>`).join('')}`;
+}
+function renderLibrary() {
+  const list=state.assets.filter(a=>(assetFilter==='all'||a.type===assetFilter) &&
+    (!assetSection||(assetSection==='__none'?!a.section:a.section===assetSection)) &&
+    (!assetSearch||`${a.title} ${a.note||''}`.toLowerCase().includes(assetSearch.toLowerCase())));
+  return `${pageHead('БИБЛИОТЕКА БРЕНДА','Материалы','Разделы, фотографии, документы и ссылки команды.',
+    `<button class="button" data-action="add-link">${icon('link')}Ссылка</button><button class="button button-primary" data-action="upload">${icon('upload')}Загрузить</button>`)}
+    <div class="library-sections"><div class="section-caption"><h2>Разделы</h2><button class="text-button" data-action="add-section">${icon('plus')}Новый раздел</button></div>
+      <div class="section-chips"><button class="${!assetSection?'selected':''}" data-section="">Все материалы</button>
+      ${sections().map(s=>`<button class="${assetSection===s.id?'selected':''}" data-section="${h(s.id)}">${h(s.name)}</button>`).join('')}
+      <button class="${assetSection==='__none'?'selected':''}" data-section="__none">Без раздела</button>
+      ${sections().length?`<button data-action="manage-sections">Настроить</button>`:''}</div></div>
+    <div class="toolbar"><label class="search-box">${icon('search')}<input id="assetSearch" placeholder="Найти материал" value="${h(assetSearch)}"></label>
+      <div class="asset-tabs">${[['all','Все'],['image','Фото'],['file','Файлы'],['link','Ссылки']].map(([id,label])=>`<button class="asset-tab ${assetFilter===id?'active':''}" data-asset-filter="${id}">${label}</button>`).join('')}</div>
+      <span class="muted-count">${list.length}</span></div>
+    <div class="dropzone" id="dropzone"><span class="drop-icon">${icon('upload')}</span><div class="drop-copy"><strong>Перетащите файлы сюда</strong><span>Фотографии и документы с устройства</span></div><button class="button" data-action="upload">Выбрать файлы</button></div>
+    ${list.length?`<div class="asset-grid">${list.map(a=>`<div class="library-item">${assetCard(a)}${sections().length?`<label class="asset-section-select">Раздел<select data-move-asset="${h(a.id)}">${sectionOptions(a.section)}</select></label>`:''}</div>`).join('')}</div>`:
+      emptyState('Материалов пока нет','Добавьте файл, фотографию или рабочую ссылку.','Загрузить материал','upload')}`;
 }
 function assetCard(a) {
   const preview = a.type === 'image' && a.path ? `<img data-remote-preview="${h(a.id)}" alt="${h(a.title)}">` : a.type === 'image' && a.blob ? `<img src="${URL.createObjectURL(a.blob)}" alt="${h(a.title)}">` : `<span class="asset-file-icon">${icon(a.type === 'link' ? 'link' : 'file')}</span>`;
@@ -154,13 +173,13 @@ function assetCard(a) {
 }
 function renderTeam() {
   return `${pageHead('ЛЮДИ И РОЛИ', 'Команда', 'Добавьте участников и назначайте их ответственными за задачи.', `<button class="button button-primary" data-action="add-member">${icon('plus')}Добавить участника</button>`)}
-    <div class="team-notice"><span class="notice-icon">${icon('team')}</span><div><strong>Команда бренда</strong><p>Добавьте людей и назначайте ответственных. Сейчас данные хранятся на этом устройстве; общий онлайн-доступ подключается отдельно.</p></div><button class="text-button" data-view="tasks">К задачам ${icon('arrow')}</button></div>
+    <div class="team-notice"><span class="notice-icon">${icon('team')}</span><div><strong>Команда бренда</strong><p>Добавьте людей и назначайте ответственных. Приглашайте участников и назначайте ответственных за задачи.</p></div><button class="text-button" data-view="tasks">К задачам ${icon('arrow')}</button></div>
     ${state.team.length ? `<div class="team-grid">${state.team.map(memberCard).join('')}<button class="invite-card" data-action="add-member"><span>+</span>Добавить человека в команду</button></div>` : `<div class="panel">${emptyState('Соберите команду', 'Добавьте людей, которые работают с брендом. Их можно назначать на задачи.', 'Добавить участника', 'add-member')}</div>`}`;
 }
 function memberCard(p) { return `<article class="team-card"><div class="team-card-head">${avatar(p)}<div class="member-info"><strong>${h(p.name)}</strong><span>${h(p.role || 'Участник')}</span></div><button class="team-card-menu" data-edit-member="${h(p.id)}" aria-label="Изменить участника">${icon('more')}</button></div><div class="team-card-email">${p.email ? `<a href="mailto:${h(p.email)}">${h(p.email)}</a>` : 'Почта не указана'}</div><div class="team-card-foot"><span class="member-status">В команде</span><span class="member-role">${state.tasks.filter(t=>t.assignee===p.id&&t.status!=='done').length} активных задач</span></div></article>`; }
 function renderBrand() {
   return `${pageHead('НАСТРОЙКИ ПРОСТРАНСТВА', 'Бренд-центр', 'Задайте имя и палитру. Оформление сразу обновится во всём приложении.', `<button class="button button-primary" data-action="save-brand">Сохранить изменения</button>`)}
-    <div class="brand-layout"><section class="panel"><div class="brand-form"><div class="brand-form-section"><h2 class="form-section-title"><i></i>Идентичность бренда</h2><div class="field-grid"><div class="field"><label for="brandName">Название бренда</label><input id="brandName" value="${h(state.brand.name)}" placeholder="Название бренда"></div><div class="field"><label for="brandTagline">Подпись пространства</label><input id="brandTagline" value="${h(state.brand.tagline)}" placeholder="Например, пространство бренда"></div><div class="field full"><label for="brandDescription">Коротко о бренде</label><textarea id="brandDescription" placeholder="Что команда должна знать о бренде">${h(state.brand.description)}</textarea><span class="field-hint">Эта информация видна участникам рабочего пространства.</span></div></div></div><div class="brand-form-section"><h2 class="form-section-title"><i></i>Фирменная палитра</h2><div class="field-grid"><div class="field"><label for="brandAccent">Основной акцент</label><input type="color" id="brandAccent" value="${h(state.brand.accent)}"></div><div class="field"><label for="brandSecondary">Дополнительный цвет</label><input type="color" id="brandSecondary" value="${h(state.brand.secondary)}"></div></div></div><div class="brand-form-section"><h2 class="form-section-title"><i></i>Владелец пространства</h2><div class="field-grid"><div class="field"><label for="ownerName">Ваше имя</label><input id="ownerName" value="${h(state.profile.name)}" placeholder="Ваше имя"></div><div class="field"><label>Хранение</label><input value="На этом устройстве" disabled></div></div></div></div></section>
+    <div class="brand-layout"><section class="panel"><div class="brand-form"><div class="brand-form-section"><h2 class="form-section-title"><i></i>Идентичность бренда</h2><div class="field-grid"><div class="field"><label for="brandName">Название бренда</label><input id="brandName" value="${h(state.brand.name)}" placeholder="Название бренда"></div><div class="field"><label for="brandTagline">Подпись пространства</label><input id="brandTagline" value="${h(state.brand.tagline)}" placeholder="Например, пространство бренда"></div><div class="field full"><label for="brandDescription">Коротко о бренде</label><textarea id="brandDescription" placeholder="Что команда должна знать о бренде">${h(state.brand.description)}</textarea><span class="field-hint">Эта информация видна участникам рабочего пространства.</span></div></div></div><div class="brand-form-section"><h2 class="form-section-title"><i></i>Фирменная палитра</h2><div class="field-grid"><div class="field"><label for="brandAccent">Основной акцент</label><input type="color" id="brandAccent" value="${h(state.brand.accent)}"></div><div class="field"><label for="brandSecondary">Дополнительный цвет</label><input type="color" id="brandSecondary" value="${h(state.brand.secondary)}"></div></div></div><div class="brand-form-section"><h2 class="form-section-title"><i></i>Владелец пространства</h2><div class="field-grid"><div class="field"><label for="ownerName">Ваше имя</label><input id="ownerName" value="${h(state.profile.name)}" placeholder="Ваше имя"></div><div class="field"><label>Хранение</label><input value="${window.AtelierCloud?.isReady()?'Общее пространство':'На этом устройстве'}" disabled></div></div></div></div></section>
     <aside class="panel brand-preview"><div class="brand-preview-top"><span class="preview-caption">ПРЕДПРОСМОТР</span><span class="preview-seal">${h(initials(state.brand.name).slice(0,1))}</span><div class="preview-brand">${h(state.brand.name || 'Название бренда')}</div></div><div class="brand-preview-body"><div class="preview-row"><span>Фирменные цвета</span><span class="preview-swatch"><i style="background:${h(state.brand.accent)}"></i><i style="background:${h(state.brand.secondary)}"></i><i></i></span></div><div class="preview-row"><span>Материалы</span><strong>${state.assets.length}</strong></div><div class="preview-row"><span>Участники</span><strong>${state.team.length}</strong></div><div class="preview-row"><span>Активные задачи</span><strong>${state.tasks.filter(t=>t.status!=='done').length}</strong></div></div></aside></div>`;
 }
 
@@ -189,6 +208,22 @@ function memberModal(id = null) {
 function linkModal() {
   const body = `<form id="linkForm"><div class="form-grid"><div class="field full"><label for="linkTitle">Название ссылки</label><input id="linkTitle" name="title" required placeholder="Например, макеты упаковки"></div><div class="field full"><label for="linkUrl">Адрес</label><input id="linkUrl" name="url" required type="url" placeholder="https://…"></div><div class="field full"><label for="linkNote">Описание (необязательно)</label><input id="linkNote" name="note" placeholder="Короткая заметка для команды"></div></div></form>`;
   openModal('Добавить рабочую ссылку', 'Сохраните важный ресурс в библиотеке бренда.', body, `<div class="modal-footer-right"><button class="button" data-close-modal>Отмена</button><button class="button button-primary" data-save-link>Сохранить ссылку</button></div>`);
+  if(sections().length)document.querySelector('#linkForm .form-grid').insertAdjacentHTML('beforeend',`<div class="field full"><label>Раздел</label><select name="section">${sectionOptions(assetSection)}</select></div>`);
+}
+function sectionModal(id='') {
+  const section=sections().find(s=>s.id===id);
+  openModal(section?'Изменить раздел':'Новый раздел','Организуйте материалы по темам.',
+    `<form id="sectionForm"><input type="hidden" name="id" value="${h(id)}"><div class="field"><label>Название раздела</label><input name="name" required maxlength="60" value="${h(section?.name||'')}" placeholder="Например, Съёмка"></div></form>`,
+    `${section?`<button class="danger-button" data-delete-section="${h(id)}">Удалить раздел</button>`:''}<div class="modal-footer-right"><button class="button" data-close-modal>Отмена</button><button class="button button-primary" data-save-section>Сохранить</button></div>`);
+}
+function saveSection() {
+  const form=document.getElementById('sectionForm');if(!form.reportValidity())return;
+  const data=Object.fromEntries(new FormData(form)), name=data.name.trim();if(!name)return;
+  if(!state.brand.sections)state.brand.sections=[];
+  if(sections().some(s=>s.name.toLowerCase()===name.toLowerCase()&&s.id!==data.id)){toast('Такой раздел уже есть');return;}
+  const existing=sections().find(s=>s.id===data.id);
+  if(existing)existing.name=name;else state.brand.sections.push({id:uid(),name});
+  saveState();closeModal();render();toast('Раздел сохранён',true);
 }
 function saveTask() {
   const form = document.getElementById('taskForm'); if (!form.reportValidity()) return;
@@ -207,10 +242,10 @@ function saveMember() {
 function saveLink() {
   const form=document.getElementById('linkForm'); if(!form.reportValidity())return; const data=Object.fromEntries(new FormData(form).entries());
   let url=data.url.trim(); if(!/^https?:\/\//i.test(url)){toast('Укажите ссылку, начинающуюся с http:// или https://');return;}
-  state.assets.unshift({id:uid(),title:data.title.trim(),type:'link',url,note:data.note.trim(),author:state.profile.name,createdAt:new Date().toISOString()}); logActivity(`Добавлена ссылка «${data.title.trim()}»`, '↗'); closeModal(); render(); toast('Ссылка сохранена',true);
+  state.assets.unshift({id:uid(),title:data.title.trim(),type:'link',url,section:data.section||'',note:data.note.trim(),author:state.profile.name,createdAt:new Date().toISOString()}); logActivity(`Добавлена ссылка «${data.title.trim()}»`, '↗'); closeModal(); render(); toast('Ссылка сохранена',true);
 }
 function saveBrand() {
-  state.brand.name=document.getElementById('brandName').value.trim()||'Atelier'; state.brand.tagline=document.getElementById('brandTagline').value.trim()||'пространство бренда'; state.brand.description=document.getElementById('brandDescription').value.trim(); state.brand.accent=document.getElementById('brandAccent').value; state.brand.secondary=document.getElementById('brandSecondary').value; state.profile.name=document.getElementById('ownerName').value.trim()||'Владелец'; window.AtelierCloud?.saveProfile(state.profile.name); saveState(); render(); toast('Стиль пространства обновлён',true);
+  state.brand.name=document.getElementById('brandName').value.trim()||'Muzaexsl'; state.brand.tagline=document.getElementById('brandTagline').value.trim()||'пространство бренда'; state.brand.description=document.getElementById('brandDescription').value.trim(); state.brand.accent=document.getElementById('brandAccent').value; state.brand.secondary=document.getElementById('brandSecondary').value; state.profile.name=document.getElementById('ownerName').value.trim()||'Владелец'; window.AtelierCloud?.saveProfile(state.profile.name); saveState(); render(); toast('Стиль пространства обновлён',true);
 }
 function addComment(taskId) {
   const text=document.getElementById('commentText')?.value.trim(); if(!text)return;
@@ -219,7 +254,7 @@ function addComment(taskId) {
 }
 async function addFiles(files) {
   const list=Array.from(files||[]); if(!list.length)return;
-  for(const file of list) state.assets.unshift({id:uid(),title:file.name.replace(/\.[^.]+$/,''),type:file.type.startsWith('image/')?'image':'file',fileName:file.name,fileType:file.type,blob:file,note:`${(file.size/1024/1024).toFixed(file.size<1048576?0:1)} МБ`,author:state.profile.name,createdAt:new Date().toISOString()});
+  for(const file of list) state.assets.unshift({id:uid(),title:file.name.replace(/\.[^.]+$/,''),type:file.type.startsWith('image/')?'image':'file',fileName:file.name,fileType:file.type,blob:file,section:currentView==='assets'&&assetSection!=='__none'?assetSection:'',note:`${(file.size/1024/1024).toFixed(file.size<1048576?0:1)} МБ`,author:state.profile.name,createdAt:new Date().toISOString()});
   logActivity(`Добавлено материалов: ${list.length}`, '＋'); render(); toast(`Загружено: ${list.length} ${ruCount(list.length,'файл','файла','файлов')}`,true);
 }
 function downloadAsset(id) { const a=state.assets.find(x=>x.id===id); if(!a?.blob)return; const url=URL.createObjectURL(a.blob); const link=document.createElement('a'); link.href=url; link.download=a.fileName||a.title; link.click(); setTimeout(()=>URL.revokeObjectURL(url),2000); }
@@ -231,6 +266,23 @@ document.addEventListener('click', event => {
   const viewBtn=event.target.closest('[data-view]'); if(viewBtn){setView(viewBtn.dataset.view);return;}
   if(event.target.closest('[data-close-modal]')||event.target===modalLayer){closeModal();return;}
   const action=event.target.closest('[data-action]')?.dataset.action;
+  const section=event.target.closest('[data-section]');if(section){assetSection=section.dataset.section;render();return;}
+  if(action==='add-section'){sectionModal();return;}
+  if(action==='manage-sections'){
+    openModal('Разделы библиотеки','Выберите раздел для изменения.',
+      `<div class="section-management">${sections().map(s=>`<button class="button" data-edit-section="${h(s.id)}">${h(s.name)} ${icon('arrow')}</button>`).join('')}</div>`,'');return;
+  }
+  const editSection=event.target.closest('[data-edit-section]');if(editSection){sectionModal(editSection.dataset.editSection);return;}
+  if(event.target.closest('[data-save-section]')){saveSection();return;}
+  const deleteSection=event.target.closest('[data-delete-section]');
+  if(deleteSection){
+    if(!confirm('Удалить раздел? Материалы останутся в библиотеке.'))return;
+    const id=deleteSection.dataset.deleteSection;
+    state.brand.sections=sections().filter(s=>s.id!==id);
+    state.assets.forEach(a=>{if(a.section===id)a.section='';});
+    if(assetSection===id)assetSection='';
+    saveState();closeModal();render();return;
+  }
   if(action==='load-demo' && !window.AtelierCloud?.configured() && !state.tasks.length && !state.team.length && !state.assets.length){
     state.team=[{id:uid(),name:'Анна Волкова',role:'Бренд-менеджер',email:''},{id:uid(),name:'Илья Миронов',role:'Дизайнер',email:''}];
     const due=days=>{const d=new Date();d.setDate(d.getDate()+days);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');};
@@ -240,7 +292,7 @@ document.addEventListener('click', event => {
   if(action==='add-task'){taskModal(null,event.target.closest('[data-status]')?.dataset.status||'planned');return;}
   if(action==='upload'){document.getElementById('fileInput').click();return;}
   if(action==='add-link'){linkModal();return;}
-  if(action==='add-member'){memberModal();return;}
+  if(action==='add-member'){if(window.AtelierCloud?.isReady())window.AtelierCloud.invite();else memberModal();return;}
   if(action==='save-brand'){saveBrand();return;}
   if(event.target.closest('[data-save-task]')){saveTask();return;}
   if(event.target.closest('[data-save-member]')){saveMember();return;}
@@ -254,15 +306,23 @@ document.addEventListener('click', event => {
   const down=event.target.closest('[data-download-asset]');if(down){downloadAsset(down.dataset.downloadAsset);return;}
   const open=event.target.closest('[data-open-asset]');if(open){const a=state.assets.find(x=>x.id===open.dataset.openAsset);if(a && safeWebUrl(a.url))window.open(safeWebUrl(a.url),'_blank','noopener,noreferrer');return;}
   const filter=event.target.closest('[data-asset-filter]');if(filter){assetFilter=filter.dataset.assetFilter;render();return;}
-  if(event.target.closest('#activityButton')){setView('home');document.querySelector('.dashboard-grid .activity-list')?.scrollIntoView({behavior:'smooth',block:'center'});return;}
+  if(event.target.closest('#activityButton')){openModal('Активность команды','Последние изменения пространства.',`<div class="activity-list">${state.activity.length?state.activity.map(a=>`<div class="activity-item"><span class="activity-symbol">${h(a.icon||'•')}</span><div class="activity-text">${h(a.text)}<span class="activity-time">${h(timeAgo(a.when))}</span></div></div>`).join(''):'<p>Пока нет обновлений.</p>'}</div>`,'');return;}
   if(event.target.closest('#collapseSidebar')){document.getElementById('sidebar').classList.toggle('collapsed');return;}
-  if(event.target.closest('#profileButton')||event.target.closest('#userChip')){setView('brand');setTimeout(()=>document.getElementById('ownerName')?.focus(),50);return;}
+  if(event.target.closest('#profileButton')||event.target.closest('#userChip')){
+    if(window.AtelierCloud?.isReady())window.AtelierCloud.invite();
+    else {setView('brand');setTimeout(()=>document.getElementById('ownerName')?.focus(),50);}
+    return;
+  }
 });
 document.addEventListener('input', event => {
   if(event.target.id==='taskSearch'){taskSearch=event.target.value;const pos=event.target.selectionStart;render();const i=document.getElementById('taskSearch');i.focus();i.setSelectionRange(pos,pos);}
   if(event.target.id==='assetSearch'){assetSearch=event.target.value;const pos=event.target.selectionStart;render();const i=document.getElementById('assetSearch');i.focus();i.setSelectionRange(pos,pos);}
 });
 document.addEventListener('change', event => {
+  if(event.target.matches('[data-move-asset]')){
+    const asset=state.assets.find(a=>a.id===event.target.dataset.moveAsset);
+    if(asset){asset.section=event.target.value;saveState();render();toast('Раздел обновлён',true);}return;
+  }
   if(event.target.id==='taskFilter'){taskFilter=event.target.value;render();}
   if(event.target.matches('[data-complete]')){const t=state.tasks.find(x=>x.id===event.target.dataset.complete);if(t){t.status=event.target.checked?'done':'planned';logActivity(`${event.target.checked?'Завершена':'Возобновлена'} задача «${t.title}»`,'✓');render();}}
 });

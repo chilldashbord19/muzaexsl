@@ -4,6 +4,8 @@ window.AtelierCloud = (() => {
   const sessionKey = 'atelier-cloud-session-v1';
   const bucket = 'atelier-materials';
   let config = {}, session = null, ready = false, baseline = new Map(), timer, poll, busy = false, dirty = false, failed = false, pendingUser = null;
+  let authMode = 'login';
+  const appUrl = 'https://chilldashbord19.github.io/muzaexsl/';
   const read = key => { try { return JSON.parse(localStorage.getItem(key) || 'null'); } catch { return null; } };
   const write = (key, value) => localStorage.setItem(key, JSON.stringify(value));
   function validConfig(c) {
@@ -27,7 +29,7 @@ window.AtelierCloud = (() => {
   function status() {
     const button = document.getElementById('connectionButton');
     if (!button) return;
-    button.textContent = !configured() ? 'Подключить облако' : !ready ? 'Настроить вход' : failed ? 'Ошибка синхронизации' : dirty || busy ? 'Синхронизация…' : 'Облако подключено';
+    button.textContent = !configured() ? 'Подключить облако' : !ready ? 'Настроить вход' : failed ? 'Ошибка синхронизации' : dirty || busy ? 'Синхронизация…' : 'Доступ команды';
     button.classList.toggle('connected', ready && !failed);
   }
   async function request(path, options = {}, authenticated = true) {
@@ -157,30 +159,59 @@ window.AtelierCloud = (() => {
       '<div class="modal-footer-right"><button class="button" data-close-modal>Отмена</button><button class="button button-primary" data-cloud-setup>Подключить</button></div>');
   }
   function gate(message='') {
-    root.innerHTML='<div class="panel cloud-gate"><div class="eyebrow">ДОСТУП К БРЕНДУ</div><h1 class="page-title">Вход в пространство</h1><p class="page-subtitle">Войдите с рабочей почтой, которой владелец открыл доступ.</p><form id="cloudLogin" class="cloud-form"><div class="field"><label>Рабочая почта</label><input name="email" type="email" required autocomplete="email"></div><div class="field"><label>Пароль</label><input name="password" type="password" required autocomplete="current-password"></div><p id="cloudMessage">'+h(message)+'</p><div class="page-actions"><button class="button button-primary" type="submit">Войти</button><button class="button" type="button" data-cloud-signup>Создать аккаунт</button></div></form>'+(pendingUser?'<button class="button" data-cloud-export>Скачать копию изменений</button>':'<button class="text-button" data-cloud-setup-open>Изменить подключение</button>')+'</div>';
+    const signup=authMode==='signup';
+    root.innerHTML=`<div class="auth-screen"><section class="auth-story"><div class="auth-brand"><span class="auth-logo">M<span>.</span></span><strong>Muzaexsl</strong></div><div class="auth-story-art" aria-hidden="true"><i></i><i></i><i></i></div><div class="auth-story-copy"><span class="auth-overline">ПРОСТРАНСТВО БРЕНДА</span><h2>Работа команды<br>в одном месте.</h2><p>Задачи, материалы и рабочие ссылки всегда под рукой.</p></div></section><section class="auth-form-side"><div class="auth-form-wrap"><div class="auth-tabs"><button type="button" data-auth-mode="login" class="${signup?'':'selected'}">Вход</button><button type="button" data-auth-mode="signup" class="${signup?'selected':''}">Регистрация</button></div><h1>${signup?'Создать аккаунт':'С возвращением'}</h1><p class="auth-description">${signup?'Зарегистрируйтесь с рабочей почтой, чтобы получить доступ к пространству.':'Войдите с рабочей почтой и паролем.'}</p><form id="cloudLogin" class="cloud-form"><div class="field"><label for="authEmail">Рабочая почта</label><input id="authEmail" name="email" type="email" required autocomplete="email" placeholder="name@brand.com"></div><div class="field"><label for="authPassword">Пароль</label><input id="authPassword" name="password" type="password" minlength="8" required autocomplete="${signup?'new-password':'current-password'}" placeholder="Не менее 8 символов"></div><p id="cloudMessage" role="status">${h(message)}</p><button class="button button-primary auth-submit" type="submit">${signup?'Зарегистрироваться':'Войти в пространство'} <span>→</span></button></form><p class="auth-help">${signup?'После регистрации подтвердите адрес по ссылке из письма.':'Нет аккаунта? <button type="button" class="text-button" data-auth-mode="signup">Зарегистрироваться</button>'}</p>${pendingUser?'<button class="button" data-cloud-export>Скачать копию изменений</button>':''}</div></section></div>`;
   }
   function passwordGate() {
-    root.innerHTML='<div class="panel cloud-gate"><div class="eyebrow">ПРИГЛАШЕНИЕ</div><h1 class="page-title">Создайте пароль</h1><p class="page-subtitle">Завершите настройку рабочего аккаунта.</p><form id="cloudPassword" class="cloud-form"><div class="field"><label>Новый пароль</label><input name="password" type="password" minlength="8" autocomplete="new-password" required></div><p id="cloudMessage"></p><button class="button button-primary" type="submit">Сохранить пароль</button></form></div>';
+    root.innerHTML='<div class="auth-screen auth-confirm"><section class="auth-form-side"><div class="auth-form-wrap"><div class="auth-brand"><span class="auth-logo">M<span>.</span></span><strong>Muzaexsl</strong></div><h1>Создайте пароль</h1><p class="auth-description">Завершите настройку рабочего аккаунта.</p><form id="cloudPassword" class="cloud-form"><div class="field"><label>Новый пароль</label><input name="password" type="password" minlength="8" autocomplete="new-password" required></div><p id="cloudMessage"></p><button class="button button-primary auth-submit" type="submit">Сохранить пароль</button></form></div></section></div>';
+  }
+  function prepareEmailConfirmation() {
+    const params=new URLSearchParams(location.search), token=params.get('token_hash');
+    if(!token || params.get('type')!=='email')return false;
+    history.replaceState(null,'',location.pathname);
+    root.innerHTML=`<div class="auth-screen auth-confirm"><section class="auth-form-side"><div class="auth-form-wrap">
+      <div class="auth-brand"><span class="auth-logo">M<span>.</span></span><strong>Muzaexsl</strong></div>
+      <h1>Подтверждение почты</h1><p class="auth-description">Подтвердите адрес, чтобы войти в пространство.</p>
+      <button class="button button-primary auth-submit" id="confirmEmail">Подтвердить адрес</button><p id="confirmMessage" role="status"></p>
+    </div></section></div>`;
+    document.getElementById('confirmEmail').addEventListener('click',async e=>{
+      const button=e.currentTarget;button.disabled=true;
+      try {
+        const result=await request('/auth/v1/verify',{method:'POST',json:{token_hash:token,type:'email'}},false);
+        if(!result.access_token)throw new Error('Не удалось подтвердить адрес');
+        setSession(result);await connectSession();
+      } catch(err) {
+        session=null;localStorage.removeItem(sessionKey);
+        document.getElementById('confirmMessage').textContent=err.message+' . Вернитесь ко входу или запросите новое письмо.';
+        button.disabled=false;
+      }
+    });
+    return true;
   }
   async function acceptInvite() {
     const params=new URLSearchParams(location.hash.slice(1));
-    if(params.get('type')!=='invite' || !params.get('access_token')) return false;
+    const type=params.get('type');
+    if(!['invite','signup','email','magiclink'].includes(type) || !params.get('access_token')) return false;
     history.replaceState(null,'',location.pathname+location.search);
     const access_token=params.get('access_token'), refresh_token=params.get('refresh_token');
     const response=await fetch(config.url+'/auth/v1/user',{headers:{apikey:config.publishableKey,Authorization:'Bearer '+access_token}});
     if(!response.ok) throw new Error('Приглашение недействительно или истекло');
     const user=await response.json();
     setSession({access_token,refresh_token,expires_at:Number(params.get('expires_at')) || undefined,expires_in:Number(params.get('expires_in')) || 3600,user});
-    write('atelier-password-pending',user.id);
-    passwordGate(); return true;
+    if(type==='invite') { write('atelier-password-pending',user.id); passwordGate(); }
+    else await connectSession();
+    return true;
   }
   async function authenticate(form, signup) {
     if (!form.reportValidity()) return;
     const data=Object.fromEntries(new FormData(form));
     const msg=document.getElementById('cloudMessage'); msg.textContent='Подключение…';
     try {
-      const result=await request(signup?'/auth/v1/signup':'/auth/v1/token?grant_type=password',{method:'POST',json:{email:data.email,password:data.password}},false);
-      if (!result.access_token) { msg.textContent='Подтвердите почту по письму и затем войдите.'; return; }
+      const result=await request(signup?'/auth/v1/signup?redirect_to='+encodeURIComponent(appUrl):'/auth/v1/token?grant_type=password',{method:'POST',json:{email:data.email,password:data.password}},false);
+      if (!result.access_token) {
+        msg.textContent='Откройте письмо и подтвердите почту. Затем вернитесь к входу.';
+        msg.insertAdjacentHTML('beforeend',' <button type="button" class="text-button" data-resend-confirm>Отправить ещё раз</button>'); return;
+      }
       setSession(result); await connectSession();
     } catch(e) { session=null; localStorage.removeItem(sessionKey); msg.textContent=e.message; }
   }
@@ -227,7 +258,12 @@ window.AtelierCloud = (() => {
         if(busy||dirty){toast('Сначала завершите синхронизацию');return;}
         write(configKey,next); localStorage.removeItem(sessionKey); location.reload(); return;
       }
-      if(el.matches('[data-cloud-signup]')) { await authenticate(document.getElementById('cloudLogin'),true); return; }
+    if(el.matches('[data-auth-mode]')) { authMode=el.dataset.authMode; gate(); return; }
+      if(el.matches('[data-resend-confirm]')) {
+        const email=document.getElementById('authEmail'); if(!email.reportValidity())return;
+        await request('/auth/v1/resend?redirect_to='+encodeURIComponent(appUrl),{method:'POST',json:{type:'signup',email:email.value}},false);
+        document.getElementById('cloudMessage').textContent='Если адрес ожидает подтверждения, письмо будет отправлено.'; return;
+      }
       if(el.matches('[data-cloud-logout]')) {
         if(busy||dirty){toast('Сначала завершите синхронизацию');return;}
         try { await request('/auth/v1/logout',{method:'POST'}); } catch { /* Local sign out still applies. */ }
@@ -260,7 +296,7 @@ window.AtelierCloud = (() => {
     } catch(err) { toast(err.message); }
   });
   document.addEventListener('submit',async e=>{
-    if(e.target.id==='cloudLogin'){e.preventDefault();authenticate(e.target,false);}
+    if(e.target.id==='cloudLogin'){e.preventDefault();authenticate(e.target,authMode==='signup');}
     if(e.target.id==='cloudPassword'){
       e.preventDefault(); if(!e.target.reportValidity())return;
       const msg=document.getElementById('cloudMessage');
@@ -274,6 +310,7 @@ window.AtelierCloud = (() => {
   async function start() {
     initConfig(); status();
     if (!configured()) return false;
+    if(prepareEmailConfirmation()) return true;
     try { if(await acceptInvite()) return true; } catch(e) { gate(e.message); return true; }
     if(session?.user?.id && read('atelier-password-pending')===session.user.id) { passwordGate(); return true; }
     if (!session) { gate(); return true; }
@@ -281,5 +318,7 @@ window.AtelierCloud = (() => {
     return true;
   }
   function saveProfile(name) { if(session?.user?.id) write('atelier-profile-'+session.user.id,name); }
-  return {start, schedule, configured, isReady:()=>ready, gate, assetUrl, status, flush, saveProfile};
+  return {start, schedule, configured, isReady:()=>ready, gate, assetUrl, status, flush, saveProfile, invite:manage,
+    email:()=>session?.user?.email?.toLowerCase() || '',
+    api:(path,options)=>{if(!ready)throw new Error('Войдите в пространство');return request(path,options);}};
 })();

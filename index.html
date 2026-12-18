@@ -3,10 +3,11 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <meta name="theme-color" content="#241d27" />
+  <meta name="theme-color" content="#f6f5f0" />
   <meta name="description" content="Единое рабочее пространство команды и бренда." />
-  <title>Atelier — пространство бренда</title>
+  <title>Muzaexsl — пространство бренда</title>
   <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="workspace.css" />
 </head>
 <body>
   <div class="app-shell">
@@ -23,6 +24,7 @@
         <button class="nav-item" data-view="tasks"><span class="nav-icon"><svg viewBox="0 0 24 24"><path d="M8 6h12M8 12h12M8 18h12"/><path d="m3.5 6 .8.8L5.8 5M3.5 12l.8.8 1.5-1.6M3.5 18l.8.8 1.5-1.6"/></svg></span><span>Задачи</span><span class="nav-count" id="taskCountNav">0</span></button>
         <button class="nav-item" data-view="assets"><span class="nav-icon"><svg viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><circle cx="9" cy="10" r="1.5"/><path d="m5 17 4-4 3 3 2-2 5 4"/></svg></span><span>Материалы</span></button>
         <button class="nav-item" data-view="team"><span class="nav-icon"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><path d="M3.5 19c.5-3 2.3-4.5 5.5-4.5s5 1.5 5.5 4.5M16 5.5a3 3 0 0 1 0 5.8M17 14.5c2.2.3 3.4 1.8 3.7 4.5"/></svg></span><span>Команда</span></button>
+        <button class="nav-item" data-view="chat"><span class="nav-icon"><svg viewBox="0 0 24 24"><path d="M20 11.5a8 8 0 0 1-8 8H5l1.5-4a8 8 0 1 1 13.5-4Z"/><path d="M8.5 11.5h7"/></svg></span><span>Чат</span></button>
       </nav>
       <div class="side-label side-label-spaced">НАСТРОЙКИ</div>
       <nav class="main-nav">
@@ -44,6 +46,7 @@
   <input type="file" id="logoInput" hidden accept="image/*" />
   <script src="cloud-config.js"></script>
   <script src="cloud.js"></script>
+  <script src="chat.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

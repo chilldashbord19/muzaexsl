@@ -19,7 +19,7 @@ jobs:
       - name: Prepare application
         run: |
           mkdir _site
-          cp index.html styles.css app.js cloud.js cloud-config.js _site/
+          cp index.html styles.css workspace.css app.js cloud.js chat.js cloud-config.js _site/
       - uses: actions/upload-pages-artifact@v4
         with:
           path: _site
